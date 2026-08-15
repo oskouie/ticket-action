@@ -1,6 +1,7 @@
 // --- Constants & Config ---
 const BASE_URL = "https://taktik.parsiga.com/";
 const URL_TICKET_DETAILS = "support/tickets.details";
+const URL_TICKETS = "support/tickets";
 const URL_ORDERS = "deposits/orders";
 const URL_DEPOSITS = "deposits/deposits";
 const URL_WITHDRAWS = "withdraws/withdraws";
@@ -11,6 +12,7 @@ const COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
 
 const ICONS = {
+    tickets: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>',
     orders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
     deposits: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>',
     withdraws: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>',
@@ -302,6 +304,7 @@ function injectTicketActions() {
     const ordersLink = `${BASE_URL}?${URL_ORDERS}${base64Param}`;
     const depositsLink = `${BASE_URL}?${URL_DEPOSITS}${base64Param}`;
     const withdrawsLink = `${BASE_URL}?${URL_WITHDRAWS}${base64Param}`;
+    const ticketsLink = `${BASE_URL}?${URL_TICKETS}${base64Param}`;
 
     initModal();
 
@@ -319,11 +322,13 @@ function injectTicketActions() {
         actionContainer.appendChild(createBtn('سفارشات', ordersLink, 'parsiga-btn-orders', 'orders'));
         actionContainer.appendChild(createBtn('تراکنش‌ها', depositsLink, 'parsiga-btn-deposits', 'deposits'));
         actionContainer.appendChild(createBtn('برداشت‌ها', withdrawsLink, 'parsiga-btn-withdraws', 'withdraws'));
+        actionContainer.appendChild(createBtn('تیکت‌ها', ticketsLink, 'parsiga-btn-tickets', 'tickets'));
         document.body.appendChild(actionContainer);
     } else {
         document.getElementById('parsiga-btn-orders').onclick = () => openModal(ordersLink, 'سفارشات');
         document.getElementById('parsiga-btn-deposits').onclick = () => openModal(depositsLink, 'تراکنش‌ها');
         document.getElementById('parsiga-btn-withdraws').onclick = () => openModal(withdrawsLink, 'برداشت‌ها');
+        document.getElementById('parsiga-btn-tickets').onclick = () => openModal(ticketsLink, 'تیکت‌ها');
     }
     updatePosition();
 }
