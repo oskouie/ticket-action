@@ -7,11 +7,15 @@ const URL_DEPOSITS = "deposits/deposits";
 const URL_WITHDRAWS = "withdraws/withdraws";
 const URL_ADMIN_TRANS = "users/transactions";
 const URL_PROFILE = "users/users.profile";
+const URL_USER_TRANS = "users/transactions";
+const URL_BETS = "bets/slips";
 
 const COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
 const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
 
 const ICONS = {
+    userTrans: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>',
+    bets: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"></path></svg>',
     tickets: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>',
     orders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
     deposits: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>',
@@ -305,6 +309,8 @@ function injectTicketActions() {
     const depositsLink = `${BASE_URL}?${URL_DEPOSITS}${base64Param}`;
     const withdrawsLink = `${BASE_URL}?${URL_WITHDRAWS}${base64Param}`;
     const ticketsLink = `${BASE_URL}?${URL_TICKETS}${base64Param}`;
+    const userTransLink = `${BASE_URL}?${URL_USER_TRANS}${base64Param}`;
+    const betsLink = `${BASE_URL}?${URL_BETS}${base64Param}`;
 
     initModal();
 
@@ -323,12 +329,16 @@ function injectTicketActions() {
         actionContainer.appendChild(createBtn('تراکنش‌ها', depositsLink, 'parsiga-btn-deposits', 'deposits'));
         actionContainer.appendChild(createBtn('برداشت‌ها', withdrawsLink, 'parsiga-btn-withdraws', 'withdraws'));
         actionContainer.appendChild(createBtn('تیکت‌ها', ticketsLink, 'parsiga-btn-tickets', 'tickets'));
+        actionContainer.appendChild(createBtn('تراکنش کلی', userTransLink, 'parsiga-btn-user-trans', 'userTrans'));
+        actionContainer.appendChild(createBtn('شرط‌ها', betsLink, 'parsiga-btn-bets', 'bets'));
         document.body.appendChild(actionContainer);
     } else {
         document.getElementById('parsiga-btn-orders').onclick = () => openModal(ordersLink, 'سفارشات');
         document.getElementById('parsiga-btn-deposits').onclick = () => openModal(depositsLink, 'تراکنش‌ها');
         document.getElementById('parsiga-btn-withdraws').onclick = () => openModal(withdrawsLink, 'برداشت‌ها');
         document.getElementById('parsiga-btn-tickets').onclick = () => openModal(ticketsLink, 'تیکت‌ها');
+        document.getElementById('parsiga-btn-user-trans').onclick = () => openModal(userTransLink, 'تراکنش کلی');
+        document.getElementById('parsiga-btn-bets').onclick = () => openModal(betsLink, 'شرط‌ها');
     }
     updatePosition();
 }
