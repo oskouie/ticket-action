@@ -5,9 +5,15 @@
   "description": "Floating actions with Iframe popup, smart card number formatting, admin shift reports with time offset correction, and transaction template tools.",
   "content_scripts": [
     {
-      "matches": ["https://taktik.parsiga.com/*"],
-      "js": ["content.js"],
-      "css": ["style.css"],
+      "matches": [
+        "https://taktik.parsiga.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "style.css"
+      ],
       "all_frames": true
     }
   ]
