@@ -411,7 +411,11 @@ handleTransactionRows();
 window.addEventListener('resize', updatePosition);
 
 
-// --- Financial Referral Logic ---
+
+
+
+
+// --- Financial Referral Smart Tool ---
 function normalizePersianNumbers(str) {
     if (!str) return "";
     const persian = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
@@ -429,17 +433,28 @@ function normalizePersianNumbers(str) {
 }
 
 function parseTicketInfo() {
-    const bodyText = normalizePersianNumbers(document.body.innerText || "");
+    // Extract text from message body if available, or full body text
+    const messageEls = document.querySelectorAll(".message_body, .ticket_text, .conversation_message, #form-data");
+    let combinedText = "";
+    if (messageEls.length > 0) {
+        messageEls.forEach(el => { combinedText += " " + el.innerText; });
+    } else {
+        combinedText = document.body.innerText || "";
+    }
 
+    const text = normalizePersianNumbers(combinedText);
+
+    // 1. Extract 16-digit card number
     let cardNumber = "";
-    const cardMatch = bodyText.match(/(?:^|[^\d])(\d{16})(?:[^\d]|$)/);
+    const cardMatch = text.match(/(?:^|[^\d])(\d{16})(?:[^\d]|$)/);
     if (cardMatch) {
         const rawCard = cardMatch[1];
         cardNumber = rawCard.replace(/(\d{4})(\d{4})(\d{4})(\d{4})/, "$1-$2-$3-$4");
     }
 
+    // 2. Extract Time (HH:MM)
     let ticketTimeMinutes = null;
-    const timeMatch = bodyText.match(/(?:ساعت\s*)?(\d{1,2})[:\/٫.-](\d{1,2})/i);
+    const timeMatch = text.match(/(?:ساعت\s*)?(\d{1,2})[:\/٫.-](\d{1,2})/i);
     if (timeMatch) {
         const h = parseInt(timeMatch[1], 10);
         const m = parseInt(timeMatch[2], 10);
@@ -448,20 +463,22 @@ function parseTicketInfo() {
         }
     }
 
+    // 3. Detect Gateway
     let gatewayType = "unknown";
-    if (bodyText.includes("شاپرک") || bodyText.toLowerCase().includes("shaparak")) {
+    if (text.includes("شاپرک") || text.toLowerCase().includes("shaparak")) {
         gatewayType = "shaparak";
-    } else if (bodyText.includes("کاسپین") || bodyText.toLowerCase().includes("caspian")) {
+    } else if (text.includes("کاسپین") || text.toLowerCase().includes("caspian")) {
         gatewayType = "caspian";
-    } else if (bodyText.includes("کارت به کارت") || bodyText.includes("به حساب") || bodyText.includes("واریز") || bodyText.includes("به نام")) {
+    } else if (text.includes("کارت به کارت") || text.includes("به حساب") || text.includes("واریز") || text.includes("به نام")) {
         gatewayType = "kart";
     }
 
+    // 4. Extract Destination Owner Name for Kart be kart
     let destinationName = "";
     if (gatewayType === "kart" || gatewayType === "unknown") {
-        const nameMatch = bodyText.match(/(?:به حساب|به نام|بنام|به کارت|واریز به|حساب)\s+([\u0600-\u06FF\s\u200c]{3,30}?)(?:\s+واریز|\s+مبلغ|\s+بابت|\s+ولی|\s+رو|\s+لطف|\s+ممنون|\s+ساعت|\s+شماره|\s+شارژ|\d|$)/i);
+        const nameMatch = text.match(/(?:به حساب|به نام|بنام|به کارت|واریز به)\s+([\u0600-\u06FF\s\u200c]{3,30}?)(?:\s+واریز|\s+مبلغ|\s+بابت|\s+ولی|\s+رو|\s+لطف|\s+ممنون|\s+ساعت|\s+شماره|\s+شارژ|\d|$)/i);
         if (nameMatch) {
-            destinationName = nameMatch[1].trim();
+            destinationName = nameMatch[1].trim().replace(/\s+/g, " ");
         }
     }
 
@@ -470,7 +487,7 @@ function parseTicketInfo() {
 
 async function handleFinancialRefer(userId, ordersUrl, depositsUrl) {
     initModal();
-    openModal("about:blank", "متن ارجاع به مالی");
+    openModal("about:blank", "ارسال به گروه مالی");
     const iframe = document.getElementById("parsiga-modal-iframe");
     const doc = iframe.contentDocument || iframe.contentWindow.document;
 
@@ -481,28 +498,28 @@ async function handleFinancialRefer(userId, ordersUrl, depositsUrl) {
         <head>
             <meta charset="utf-8">
             <style>
-                body { font-family: system-ui, -apple-system, sans-serif; padding: 25px; background: #f8fafc; color: #1e293b; direction: rtl; text-align: right; }
-                .card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; max-width: 800px; margin: 0 auto; }
-                h2 { margin-top: 0; color: #0f172a; font-size: 1.25rem; display: flex; align-items: center; gap: 8px; }
+                body { font-family: system-ui, -apple-system, sans-serif; padding: 25px; background: #f8fafc; color: #1e293b; direction: rtl; text-align: right; margin: 0; }
+                .card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; max-width: 800px; margin: 0 auto; }
+                h2 { margin-top: 0; color: #0f172a; font-size: 1.2rem; display: flex; align-items: center; gap: 8px; border-bottom: 2px solid #f1f5f9; padding-bottom: 12px; }
                 .loading { display: flex; align-items: center; gap: 10px; color: #64748b; font-weight: bold; padding: 20px 0; }
-                textarea { width: 100%; height: 120px; font-family: monospace; font-size: 0.95rem; font-weight: bold; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f1f5f9; color: #0f172a; direction: ltr; text-align: left; resize: vertical; box-sizing: border-box; }
-                .copy-btn { background: #10b981; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.95rem; display: inline-flex; align-items: center; gap: 8px; margin-top: 15px; transition: background 0.2s; }
-                .copy-btn:hover { background: #059669; }
+                textarea { width: 100%; height: 110px; font-family: monospace; font-size: 0.95rem; font-weight: bold; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; direction: ltr; text-align: left; resize: vertical; box-sizing: border-box; line-height: 1.6; }
+                .copy-btn { background: #10b981; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 1rem; display: inline-flex; align-items: center; gap: 8px; margin-top: 15px; transition: all 0.2s; }
+                .copy-btn:hover { background: #059669; transform: translateY(-1px); }
                 .copy-btn.copied { background: #6366f1; }
-                .info-badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: bold; margin-bottom: 15px; }
+                .info-badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 6px 12px; border-radius: 6px; font-size: 0.85rem; font-weight: bold; margin-bottom: 15px; }
             </style>
         </head>
         <body>
             <div class="card">
-                <h2>⚡ متن ارجاع هوشمند به گروه مالی</h2>
+                <h2>⚡ متن آماده ارجاع به گروه مالی</h2>
                 <div id="status" class="loading">
-                    <div>در حال دریافت و تحلیل هوشمند اردرها و شماره کارت...</div>
+                    <div>در حال فچ سفارشات (Deposits Orders) و استخراج اطلاعات کارت...</div>
                 </div>
                 <div id="result-container" style="display:none;">
                     <div id="gateway-badge" class="info-badge"></div>
                     <textarea id="result-text" readonly></textarea>
                     <div>
-                        <button id="copy-btn" class="copy-btn">📋 کپی متن آماده</button>
+                        <button id="copy-btn" class="copy-btn">📋 کپی متن الگوی مالی</button>
                     </div>
                 </div>
             </div>
@@ -523,7 +540,7 @@ async function handleFinancialRefer(userId, ordersUrl, depositsUrl) {
         const ordersDoc = parser.parseFromString(ordersRes, "text/html");
         const depositsDoc = parser.parseFromString(depositsRes, "text/html");
 
-        const orderRows = Array.from(ordersDoc.querySelectorAll("tr"));
+        const orderRows = Array.from(ordersDoc.querySelectorAll("table tbody tr, tr"));
         let waitingOrders = [];
 
         orderRows.forEach(row => {
@@ -548,7 +565,10 @@ async function handleFinancialRefer(userId, ordersUrl, depositsUrl) {
             }
         });
 
+        // Find Best Matching Order
         let selectedOrderRow = "";
+        let isKartBeKartOrder = false;
+
         if (waitingOrders.length > 0) {
             let bestOrder = waitingOrders[0];
             let bestScore = Infinity;
@@ -558,9 +578,9 @@ async function handleFinancialRefer(userId, ordersUrl, depositsUrl) {
                 if (parsedTicket.ticketTimeMinutes !== null && ord.rowMinutes !== null) {
                     const diff = parsedTicket.ticketTimeMinutes - ord.rowMinutes;
                     if (diff >= 0) {
-                        score += diff;
+                        score += diff; // Prioritize closest time prior to ticket time
                     } else {
-                        score += Math.abs(diff) + 1000;
+                        score += Math.abs(diff) + 2000; // Penalty if order time is after ticket time
                     }
                 }
 
@@ -580,8 +600,13 @@ async function handleFinancialRefer(userId, ordersUrl, depositsUrl) {
             });
 
             selectedOrderRow = bestOrder.rawRow;
+            const fullGatewayText = (bestOrder.cellTexts[2] + " " + bestOrder.cellTexts[3]).toLowerCase();
+            if (fullGatewayText.includes("kart") || fullGatewayText.includes("کارت")) {
+                isKartBeKartOrder = true;
+            }
         }
 
+        // Card number fallback from deposits/deposits page if missing from ticket
         let finalCardNumber = parsedTicket.cardNumber;
         if (!finalCardNumber) {
             const depositsText = normalizePersianNumbers(depositsDoc.body ? depositsDoc.body.innerText : "");
@@ -591,10 +616,24 @@ async function handleFinancialRefer(userId, ordersUrl, depositsUrl) {
             }
         }
 
+        // Construct 3-Line Output Format
         const resultLines = [];
-        if (selectedOrderRow) resultLines.push(selectedOrderRow);
-        if (finalCardNumber) resultLines.push(finalCardNumber);
-        if (parsedTicket.destinationName) resultLines.push(parsedTicket.destinationName);
+        if (selectedOrderRow) {
+            resultLines.push(selectedOrderRow);
+        } else {
+            resultLines.push("اردر غیرمستقیم یافت نشد");
+        }
+
+        if (finalCardNumber) {
+            resultLines.push(finalCardNumber);
+        } else {
+            resultLines.push("شماره کارت یافت نشد");
+        }
+
+        // Line 3: Destination Name ONLY if Kart be Kart
+        if ((isKartBeKartOrder || parsedTicket.gatewayType === "kart") && parsedTicket.destinationName) {
+            resultLines.push(parsedTicket.destinationName);
+        }
 
         const finalText = resultLines.join("\n");
 
@@ -608,11 +647,12 @@ async function handleFinancialRefer(userId, ordersUrl, depositsUrl) {
         if (containerEl) containerEl.style.display = "block";
 
         if (badgeEl) {
-            badgeEl.textContent = `درگاه تشخیص داده شده: ${parsedTicket.gatewayType === "shaparak" ? "شاپرک" : (parsedTicket.gatewayType === "caspian" ? "کاسپین" : "کارت به کارت")}`;
+            const isKart = isKartBeKartOrder || parsedTicket.gatewayType === "kart";
+            badgeEl.textContent = `درگاه: ${isKart ? "کارت به کارت" : (parsedTicket.gatewayType === "shaparak" ? "شاپرک" : "سایر / کاسپین")}`;
         }
 
         if (textareaEl) {
-            textareaEl.value = finalText || "اطلاعات اردر یافت نشد.";
+            textareaEl.value = finalText;
         }
 
         if (copyBtn) {
@@ -621,7 +661,7 @@ async function handleFinancialRefer(userId, ordersUrl, depositsUrl) {
                     copyBtn.textContent = "✓ کپی شد!";
                     copyBtn.classList.add("copied");
                     setTimeout(() => {
-                        copyBtn.textContent = "📋 کپی متن آماده";
+                        copyBtn.textContent = "📋 کپی متن الگوی مالی";
                         copyBtn.classList.remove("copied");
                     }, 2000);
                 });
