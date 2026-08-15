@@ -14,6 +14,7 @@ const COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
 
 const ICONS = {
+    financial: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>',
     userTrans: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>',
     bets: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"></path></svg>',
     tickets: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>',
@@ -335,7 +336,10 @@ function injectTicketActions() {
         actionContainer.appendChild(createBtn('برداشت‌ها', withdrawsLink, 'parsiga-btn-withdraws', 'withdraws'));
         actionContainer.appendChild(createBtn('تیکت‌ها', ticketsLink, 'parsiga-btn-tickets', 'tickets'));
         actionContainer.appendChild(createBtn('تراکنش کلی', userTransLink, 'parsiga-btn-user-trans', 'userTrans'));
-        actionContainer.appendChild(createBtn('شرط‌ها', betsLink, 'parsiga-btn-bets', 'bets'));
+                actionContainer.appendChild(createBtn('شرط‌ها', betsLink, 'parsiga-btn-bets', 'bets'));
+        const financialBtn = createBtn('ارجاع مالی', '#', 'parsiga-btn-financial', 'financial');
+        financialBtn.onclick = (e) => { e.preventDefault(); handleFinancialRefer(userId, ordersLink, depositsLink); };
+        actionContainer.appendChild(financialBtn);
         document.body.appendChild(actionContainer);
     } else {
         document.getElementById('parsiga-btn-orders').onclick = () => openModal(ordersLink, 'سفارشات');
@@ -343,7 +347,8 @@ function injectTicketActions() {
         document.getElementById('parsiga-btn-withdraws').onclick = () => openModal(withdrawsLink, 'برداشت‌ها');
         document.getElementById('parsiga-btn-tickets').onclick = () => openModal(ticketsLink, 'تیکت‌ها');
         document.getElementById('parsiga-btn-user-trans').onclick = () => openModal(userTransLink, 'تراکنش کلی');
-        document.getElementById('parsiga-btn-bets').onclick = () => openModal(betsLink, 'شرط‌ها');
+                document.getElementById('parsiga-btn-bets').onclick = () => openModal(betsLink, 'شرط‌ها');
+        document.getElementById('parsiga-btn-financial').onclick = (e) => { e.preventDefault(); handleFinancialRefer(userId, ordersLink, depositsLink); };
     }
     updatePosition();
 }
@@ -404,3 +409,227 @@ handleCardNumbers();
 handleOrderRows();
 handleTransactionRows();
 window.addEventListener('resize', updatePosition);
+
+
+// --- Financial Referral Logic ---
+function normalizePersianNumbers(str) {
+    if (!str) return "";
+    const persian = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
+    const english = "01234567890123456789";
+    let res = "";
+    for (let i = 0; i < str.length; i++) {
+        const idx = persian.indexOf(str[i]);
+        if (idx !== -1) {
+            res += english[idx % 10];
+        } else {
+            res += str[i];
+        }
+    }
+    return res;
+}
+
+function parseTicketInfo() {
+    const bodyText = normalizePersianNumbers(document.body.innerText || "");
+
+    let cardNumber = "";
+    const cardMatch = bodyText.match(/(?:^|[^\d])(\d{16})(?:[^\d]|$)/);
+    if (cardMatch) {
+        const rawCard = cardMatch[1];
+        cardNumber = rawCard.replace(/(\d{4})(\d{4})(\d{4})(\d{4})/, "$1-$2-$3-$4");
+    }
+
+    let ticketTimeMinutes = null;
+    const timeMatch = bodyText.match(/(?:ساعت\s*)?(\d{1,2})[:\/٫.-](\d{1,2})/i);
+    if (timeMatch) {
+        const h = parseInt(timeMatch[1], 10);
+        const m = parseInt(timeMatch[2], 10);
+        if (h >= 0 && h < 24 && m >= 0 && m < 60) {
+            ticketTimeMinutes = h * 60 + m;
+        }
+    }
+
+    let gatewayType = "unknown";
+    if (bodyText.includes("شاپرک") || bodyText.toLowerCase().includes("shaparak")) {
+        gatewayType = "shaparak";
+    } else if (bodyText.includes("کاسپین") || bodyText.toLowerCase().includes("caspian")) {
+        gatewayType = "caspian";
+    } else if (bodyText.includes("کارت به کارت") || bodyText.includes("به حساب") || bodyText.includes("واریز") || bodyText.includes("به نام")) {
+        gatewayType = "kart";
+    }
+
+    let destinationName = "";
+    if (gatewayType === "kart" || gatewayType === "unknown") {
+        const nameMatch = bodyText.match(/(?:به حساب|به نام|بنام|به کارت|واریز به|حساب)\s+([\u0600-\u06FF\s\u200c]{3,30}?)(?:\s+واریز|\s+مبلغ|\s+بابت|\s+ولی|\s+رو|\s+لطف|\s+ممنون|\s+ساعت|\s+شماره|\s+شارژ|\d|$)/i);
+        if (nameMatch) {
+            destinationName = nameMatch[1].trim();
+        }
+    }
+
+    return { cardNumber, ticketTimeMinutes, gatewayType, destinationName };
+}
+
+async function handleFinancialRefer(userId, ordersUrl, depositsUrl) {
+    initModal();
+    openModal("about:blank", "متن ارجاع به مالی");
+    const iframe = document.getElementById("parsiga-modal-iframe");
+    const doc = iframe.contentDocument || iframe.contentWindow.document;
+
+    doc.open();
+    doc.write(`
+        <!DOCTYPE html>
+        <html dir="rtl">
+        <head>
+            <meta charset="utf-8">
+            <style>
+                body { font-family: system-ui, -apple-system, sans-serif; padding: 25px; background: #f8fafc; color: #1e293b; direction: rtl; text-align: right; }
+                .card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; max-width: 800px; margin: 0 auto; }
+                h2 { margin-top: 0; color: #0f172a; font-size: 1.25rem; display: flex; align-items: center; gap: 8px; }
+                .loading { display: flex; align-items: center; gap: 10px; color: #64748b; font-weight: bold; padding: 20px 0; }
+                textarea { width: 100%; height: 120px; font-family: monospace; font-size: 0.95rem; font-weight: bold; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f1f5f9; color: #0f172a; direction: ltr; text-align: left; resize: vertical; box-sizing: border-box; }
+                .copy-btn { background: #10b981; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.95rem; display: inline-flex; align-items: center; gap: 8px; margin-top: 15px; transition: background 0.2s; }
+                .copy-btn:hover { background: #059669; }
+                .copy-btn.copied { background: #6366f1; }
+                .info-badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: bold; margin-bottom: 15px; }
+            </style>
+        </head>
+        <body>
+            <div class="card">
+                <h2>⚡ متن ارجاع هوشمند به گروه مالی</h2>
+                <div id="status" class="loading">
+                    <div>در حال دریافت و تحلیل هوشمند اردرها و شماره کارت...</div>
+                </div>
+                <div id="result-container" style="display:none;">
+                    <div id="gateway-badge" class="info-badge"></div>
+                    <textarea id="result-text" readonly></textarea>
+                    <div>
+                        <button id="copy-btn" class="copy-btn">📋 کپی متن آماده</button>
+                    </div>
+                </div>
+            </div>
+        </body>
+        </html>
+    `);
+    doc.close();
+
+    const parsedTicket = parseTicketInfo();
+
+    try {
+        const [ordersRes, depositsRes] = await Promise.all([
+            fetch(ordersUrl).then(r => r.text()).catch(() => ""),
+            fetch(depositsUrl).then(r => r.text()).catch(() => "")
+        ]);
+
+        const parser = new DOMParser();
+        const ordersDoc = parser.parseFromString(ordersRes, "text/html");
+        const depositsDoc = parser.parseFromString(depositsRes, "text/html");
+
+        const orderRows = Array.from(ordersDoc.querySelectorAll("tr"));
+        let waitingOrders = [];
+
+        orderRows.forEach(row => {
+            const cells = Array.from(row.querySelectorAll("td"));
+            if (cells.length >= 6) {
+                const cellTexts = cells.slice(0, 6).map(c => c.textContent.trim());
+                const statusText = cellTexts[5];
+                if (statusText.toLowerCase().includes("waiting") || statusText.includes("در انتظار")) {
+                    const dateTimeStr = cellTexts[0];
+                    const timeM = dateTimeStr.match(/(\d{1,2}):(\d{2})/);
+                    let rowMinutes = null;
+                    if (timeM) {
+                        rowMinutes = parseInt(timeM[1], 10) * 60 + parseInt(timeM[2], 10);
+                    }
+
+                    waitingOrders.push({
+                        rawRow: cellTexts.join("    "),
+                        cellTexts,
+                        rowMinutes
+                    });
+                }
+            }
+        });
+
+        let selectedOrderRow = "";
+        if (waitingOrders.length > 0) {
+            let bestOrder = waitingOrders[0];
+            let bestScore = Infinity;
+
+            waitingOrders.forEach(ord => {
+                let score = 0;
+                if (parsedTicket.ticketTimeMinutes !== null && ord.rowMinutes !== null) {
+                    const diff = parsedTicket.ticketTimeMinutes - ord.rowMinutes;
+                    if (diff >= 0) {
+                        score += diff;
+                    } else {
+                        score += Math.abs(diff) + 1000;
+                    }
+                }
+
+                const gatewayStr = (ord.cellTexts[2] + " " + ord.cellTexts[3]).toLowerCase();
+                if (parsedTicket.gatewayType === "shaparak" && (gatewayStr.includes("shaparak") || gatewayStr.includes("شاپرک"))) {
+                    score -= 500;
+                } else if (parsedTicket.gatewayType === "caspian" && (gatewayStr.includes("caspian") || gatewayStr.includes("کاسپین"))) {
+                    score -= 500;
+                } else if (parsedTicket.gatewayType === "kart" && (gatewayStr.includes("kart") || gatewayStr.includes("کارت"))) {
+                    score -= 500;
+                }
+
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestOrder = ord;
+                }
+            });
+
+            selectedOrderRow = bestOrder.rawRow;
+        }
+
+        let finalCardNumber = parsedTicket.cardNumber;
+        if (!finalCardNumber) {
+            const depositsText = normalizePersianNumbers(depositsDoc.body ? depositsDoc.body.innerText : "");
+            const depCardM = depositsText.match(/(?:^|[^\d])(\d{16})(?:[^\d]|$)/);
+            if (depCardM) {
+                finalCardNumber = depCardM[1].replace(/(\d{4})(\d{4})(\d{4})(\d{4})/, "$1-$2-$3-$4");
+            }
+        }
+
+        const resultLines = [];
+        if (selectedOrderRow) resultLines.push(selectedOrderRow);
+        if (finalCardNumber) resultLines.push(finalCardNumber);
+        if (parsedTicket.destinationName) resultLines.push(parsedTicket.destinationName);
+
+        const finalText = resultLines.join("\n");
+
+        const statusEl = doc.getElementById("status");
+        const containerEl = doc.getElementById("result-container");
+        const textareaEl = doc.getElementById("result-text");
+        const badgeEl = doc.getElementById("gateway-badge");
+        const copyBtn = doc.getElementById("copy-btn");
+
+        if (statusEl) statusEl.style.display = "none";
+        if (containerEl) containerEl.style.display = "block";
+
+        if (badgeEl) {
+            badgeEl.textContent = `درگاه تشخیص داده شده: ${parsedTicket.gatewayType === "shaparak" ? "شاپرک" : (parsedTicket.gatewayType === "caspian" ? "کاسپین" : "کارت به کارت")}`;
+        }
+
+        if (textareaEl) {
+            textareaEl.value = finalText || "اطلاعات اردر یافت نشد.";
+        }
+
+        if (copyBtn) {
+            copyBtn.onclick = () => {
+                copyToClipboard(finalText).then(() => {
+                    copyBtn.textContent = "✓ کپی شد!";
+                    copyBtn.classList.add("copied");
+                    setTimeout(() => {
+                        copyBtn.textContent = "📋 کپی متن آماده";
+                        copyBtn.classList.remove("copied");
+                    }, 2000);
+                });
+            };
+        }
+
+    } catch (err) {
+        const statusEl = doc.getElementById("status");
+        if (statusEl) statusEl.textContent = "خطا در دریافت اطلاعات. لطفا دوباره تلاش کنید.";
+    }
+}
