@@ -294,11 +294,16 @@ function injectTicketActions() {
 
     if (!isTicketPage || !isTopFrame) {
         if (existing) existing.remove();
+        document.body.classList.remove("parsiga-ticket-page");
         return;
     }
 
     const userBtn = document.querySelector('.user_button');
-    if (!userBtn) return;
+    if (!userBtn) {
+        document.body.classList.remove("parsiga-ticket-page");
+        return;
+    }
+    document.body.classList.add("parsiga-ticket-page");
     const userId = userBtn.getAttribute('data');
     if (!userId) return;
 

@@ -280,3 +280,9 @@
     background: #4338ca;
     transform: scale(1.05);
 }
+
+
+/* Form Container adjustment scoped only to ticket page */
+body.parsiga-ticket-page .form_container {
+    padding-left: 25px !important;
+}
