@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Parsiga Ticket Actions",
+  "version": "2.0.0",
+  "description": "Floating actions with Iframe popup, smart card number formatting, admin shift reports with time offset correction, and transaction template tools.",
+  "content_scripts": [
+    {
+      "matches": ["https://taktik.parsiga.com/*"],
+      "js": ["content.js"],
+      "css": ["style.css"],
+      "all_frames": true
+    }
+  ]
+}

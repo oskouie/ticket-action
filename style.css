@@ -1,0 +1,279 @@
+#parsiga-ticket-actions {
+    position: fixed;
+    left: var(--parsiga-left, 0);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 999999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    transition: left 0.3s ease;
+}
+
+.parsiga-btn {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 36px;
+    height: 36px;
+    padding: 0 13px; 
+    border-radius: 0 18px 18px 0;
+    overflow: hidden;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s;
+    white-space: nowrap;
+    text-decoration: none;
+    color: white;
+    font-weight: bold;
+    font-size: 0.85rem;
+    box-shadow: 2px 2px 8px rgba(0,0,0,0.15);
+    cursor: pointer;
+    border: none;
+    outline: none;
+}
+
+.parsiga-btn:hover {
+    width: 125px;
+    box-shadow: 4px 4px 12px rgba(0,0,0,0.25);
+}
+
+.parsiga-btn span {
+    margin-left: 10px;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.parsiga-btn:hover span {
+    opacity: 1;
+}
+
+.parsiga-btn svg {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.5px;
+}
+
+#parsiga-btn-orders { background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); }
+#parsiga-btn-deposits { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+#parsiga-btn-withdraws { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
+
+/* Modal Styles */
+#parsiga-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    z-index: 1000000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+#parsiga-modal-container {
+    background: white;
+    width: 95%;
+    max-width: 1400px;
+    height: 90vh;
+    border-radius: 16px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+    animation: parsiga-zoom 0.3s ease-out;
+}
+
+@keyframes parsiga-zoom {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+#parsiga-modal-header {
+    padding: 15px 25px;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f8fafc;
+}
+
+#parsiga-modal-header h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: #1e293b;
+}
+
+#parsiga-modal-close {
+    background: #ef4444;
+    color: white;
+    border: none;
+    padding: 5px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: background 0.2s;
+}
+
+#parsiga-modal-close:hover {
+    background: #dc2626;
+}
+
+#parsiga-modal-body {
+    flex: 1;
+    background: #fff;
+    position: relative;
+    padding: 0;
+}
+
+#parsiga-modal-iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+/* Spinner */
+.parsiga-spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #4f46e5;
+    border-radius: 50%;
+    animation: parsiga-spin 1s linear infinite;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    margin-top: -20px;
+    margin-left: -20px;
+    z-index: 10;
+}
+
+@keyframes parsiga-spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Card Number Styles (Inside Iframe) */
+.parsiga-card-container {
+    display: inline-flex;
+    align-items: center;
+    background: #f1f5f9;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+    margin: 0 4px;
+    font-family: monospace;
+    font-weight: bold;
+    color: #1e293b;
+    direction: ltr;
+}
+
+.parsiga-formatted-card {
+    letter-spacing: 1px;
+}
+
+.parsiga-copy-btn {
+    background: transparent;
+    border: none;
+    padding: 4px;
+    margin-right: 6px;
+    cursor: pointer;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    transition: all 0.2s;
+}
+
+.parsiga-copy-btn:hover {
+    color: #4f46e5;
+    transform: scale(1.1);
+}
+
+.parsiga-copy-btn svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 2px;
+}
+
+/* Order Table Copy Button */
+.parsiga-order-copy-btn {
+    background: #e2e8f0;
+    border: none;
+    padding: 4px;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    transition: all 0.2s;
+}
+
+.parsiga-order-copy-btn:hover {
+    background: #cbd5e1;
+    color: #1e293b;
+}
+
+.parsiga-order-copy-btn svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 2px;
+}
+#parsiga-btn-admin { background: linear-gradient(135deg, #64748b 0%, #334155 100%); }
+
+/* Static Button for Profile Page */
+.parsiga-btn-static {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    background: linear-gradient(135deg, #64748b 0%, #334155 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 0.9rem;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    transition: transform 0.2s, box-shadow 0.2s;
+    margin: 5px;
+}
+
+.parsiga-btn-static:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+}
+
+.parsiga-btn-static svg {
+    margin-left: 8px;
+    width: 18px;
+    height: 18px;
+}
+
+/* Employe Template Button */
+.parsiga-employe-btn {
+    background: #4f46e5;
+    color: white;
+    border: none;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.parsiga-employe-btn:hover {
+    background: #4338ca;
+    transform: scale(1.05);
+}

@@ -1,0 +1,386 @@
+// --- Constants & Config ---
+const BASE_URL = "https://taktik.parsiga.com/";
+const URL_TICKET_DETAILS = "support/tickets.details";
+const URL_ORDERS = "deposits/orders";
+const URL_DEPOSITS = "deposits/deposits";
+const URL_WITHDRAWS = "withdraws/withdraws";
+const URL_ADMIN_TRANS = "users/transactions";
+const URL_PROFILE = "users/users.profile";
+
+const COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+
+const ICONS = {
+    orders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
+    deposits: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>',
+    withdraws: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>',
+    admin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>'
+};
+
+// --- Utility: Robust Copy to Clipboard ---
+async function copyToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch (err) {}
+    }
+    
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.style.position = "fixed";
+    textArea.style.left = "-9999px";
+    textArea.style.top = "0";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    try {
+        document.execCommand('copy');
+        textArea.remove();
+        return true;
+    } catch (err) {
+        textArea.remove();
+        return false;
+    }
+}
+
+// --- Logic: Shift Times & Admin Transactions ---
+function getAdminTransactionsURL(userId = null) {
+    const now = new Date();
+    // Adjust for 30 minutes panel offset (Panel is 30 mins ahead of user's system clock)
+    const adjustedNow = new Date(now.getTime() + 30 * 60000);
+
+    const pad = (n) => n.toString().padStart(2, '0');
+    const formatDate = (date, time) => `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${time}`;
+
+    let timeFrom, timeTo;
+    const currentMinutes = adjustedNow.getHours() * 60 + adjustedNow.getMinutes();
+    const M0030 = 30;
+    const M0830 = 8 * 60 + 30;
+    const M1630 = 16 * 60 + 30;
+
+    if (currentMinutes >= M1630) {
+        // Evening Shift: 16:30 (Today) - 00:30 (Tomorrow)
+        const tomorrow = new Date(adjustedNow);
+        tomorrow.setDate(adjustedNow.getDate() + 1);
+        timeFrom = formatDate(adjustedNow, "16:30");
+        timeTo = formatDate(tomorrow, "00:30");
+    } else if (currentMinutes < M0030) {
+        // Evening Shift (After midnight): 16:30 (Yesterday) - 00:30 (Today)
+        const yesterday = new Date(adjustedNow);
+        yesterday.setDate(adjustedNow.getDate() - 1);
+        timeFrom = formatDate(yesterday, "16:30");
+        timeTo = formatDate(adjustedNow, "00:30");
+    } else if (currentMinutes >= M0030 && currentMinutes < M0830) {
+        // Night/Morning Shift: 00:30 (Today) - 08:30 (Today)
+        timeFrom = formatDate(adjustedNow, "00:30");
+        timeTo = formatDate(adjustedNow, "08:30");
+    } else {
+        // Day Shift: 08:30 (Today) - 16:30 (Today)
+        timeFrom = formatDate(adjustedNow, "08:30");
+        timeTo = formatDate(adjustedNow, "16:30");
+    }
+
+    const params = {
+        type: "admin",
+        time_from: timeFrom,
+        time_to: timeTo,
+        admin: "67"
+    };
+
+    if (userId) {
+        params.user = userId;
+    }
+
+    const base64Params = btoa(JSON.stringify(params));
+    return `${BASE_URL}?${URL_ADMIN_TRANS}&${base64Params}`;
+}
+
+// --- Data Formatting: Card Numbers ---
+function handleCardNumbers() {
+    const isTargetPage = window.location.href.includes(URL_DEPOSITS) || 
+                         window.location.href.includes(URL_WITHDRAWS);
+    if (!isTargetPage) return;
+
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    const nodesToReplace = [];
+
+    let node;
+    while (node = walker.nextNode()) {
+        const rawText = node.textContent;
+        const cleanText = rawText.replace(/\s/g, '').replace(/[\u200B-\u200D\uFEFF]/g, '');
+        
+        if (/^\d{16}$/.test(cleanText)) {
+            if (node.parentElement && (node.parentElement.classList.contains('parsiga-formatted-card') || node.parentElement.closest('.parsiga-card-container'))) continue;
+            nodesToReplace.push({ node, cleanText });
+        }
+    }
+
+    nodesToReplace.forEach(({ node, cleanText }) => {
+        const formatted = cleanText.replace(/(\d{4})(\d{4})(\d{4})(\d{4})/, '$1-$2-$3-$4');
+        const container = document.createElement('span');
+        container.className = 'parsiga-card-container';
+        
+        const cardSpan = document.createElement('span');
+        cardSpan.className = 'parsiga-formatted-card';
+        cardSpan.textContent = formatted;
+
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'parsiga-copy-btn';
+        copyBtn.innerHTML = COPY_SVG;
+
+        copyBtn.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            copyToClipboard(formatted).then(() => {
+                const oldHTML = copyBtn.innerHTML;
+                copyBtn.innerHTML = CHECK_SVG;
+                setTimeout(() => { copyBtn.innerHTML = oldHTML; }, 1500);
+            });
+        };
+
+        container.appendChild(cardSpan);
+        container.appendChild(copyBtn);
+        if (node.parentNode) node.parentNode.replaceChild(container, node);
+    });
+}
+
+// --- Data Formatting: Order Rows ---
+function handleOrderRows() {
+    if (!window.location.href.includes(URL_ORDERS)) return;
+
+    const rows = document.querySelectorAll('tr');
+    rows.forEach(row => {
+        const cells = row.querySelectorAll('td');
+        if (cells.length >= 6) {
+            const firstCell = cells[0];
+            if (firstCell.querySelector('.parsiga-order-copy-btn')) return;
+
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'parsiga-order-copy-btn';
+            copyBtn.innerHTML = COPY_SVG;
+            copyBtn.onclick = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const texts = [];
+                for (let i = 0; i <= 5; i++) texts.push(cells[i].textContent.trim());
+                copyToClipboard(texts.join('    ')).then(() => {
+                    const oldHTML = copyBtn.innerHTML;
+                    copyBtn.innerHTML = CHECK_SVG;
+                    setTimeout(() => { copyBtn.innerHTML = oldHTML; }, 1000);
+                });
+            };
+
+            if (firstCell.style.display !== 'flex') {
+                firstCell.style.display = 'flex';
+                firstCell.style.alignItems = 'center';
+                firstCell.style.gap = '8px';
+            }
+            firstCell.prepend(copyBtn);
+        }
+    });
+}
+
+// --- Data Formatting: Transaction Rows (Employe Template) ---
+function handleTransactionRows() {
+    if (!window.location.href.includes(URL_ADMIN_TRANS)) return;
+
+    const wsHeaders = document.querySelectorAll('tbody th.ws');
+    wsHeaders.forEach(th => {
+        if (th.querySelector('.parsiga-employe-btn')) return;
+
+        const btn = document.createElement('button');
+        btn.className = 'parsiga-employe-btn';
+        btn.textContent = 'ایمپلوی';
+        btn.title = "کپی تمپلیت Employe";
+
+        btn.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const clone = th.cloneNode(true);
+            const internalBtn = clone.querySelector('.parsiga-employe-btn');
+            if (internalBtn) internalBtn.remove();
+            const baseText = clone.textContent.trim();
+            
+            const finalText = `${baseText}      Employe      amir`;
+
+            copyToClipboard(finalText).then(() => {
+                const originalLabel = btn.textContent;
+                btn.textContent = 'کپی شد!';
+                const originalBg = btn.style.background;
+                btn.style.background = '#10b981';
+                setTimeout(() => {
+                    btn.textContent = originalLabel;
+                    btn.style.background = originalBg;
+                }, 1500);
+            });
+        };
+
+        if (th.style.display !== 'flex') {
+            th.style.display = 'flex';
+            th.style.alignItems = 'center';
+            th.style.gap = '8px';
+        }
+        th.prepend(btn);
+    });
+}
+
+// --- Floating Sidebar & Modal Logic ---
+function updatePosition() {
+    const formData = document.getElementById('form-data');
+    if (formData) {
+        const rect = formData.getBoundingClientRect();
+        document.documentElement.style.setProperty('--parsiga-left', `${rect.left}px`);
+    }
+}
+
+function initModal() {
+    if (document.getElementById('parsiga-modal-overlay')) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'parsiga-modal-overlay';
+    overlay.innerHTML = `
+        <div id="parsiga-modal-container">
+            <div id="parsiga-modal-header">
+                <h3 id="parsiga-modal-title">جزئیات</h3>
+                <button id="parsiga-modal-close">بستن</button>
+            </div>
+            <div id="parsiga-modal-body">
+                <div id="parsiga-modal-loader" class="parsiga-spinner"></div>
+                <iframe id="parsiga-modal-iframe" frameborder="0" allow="clipboard-write"></iframe>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+    overlay.onclick = (e) => { if (e.target === overlay) closeModal(); };
+    document.getElementById('parsiga-modal-close').onclick = closeModal;
+    const iframe = document.getElementById('parsiga-modal-iframe');
+    iframe.onload = () => {
+        const loader = document.getElementById('parsiga-modal-loader');
+        if (loader) loader.style.display = 'none';
+        iframe.style.opacity = '1';
+    };
+}
+
+function openModal(url, title) {
+    const overlay = document.getElementById('parsiga-modal-overlay');
+    const iframe = document.getElementById('parsiga-modal-iframe');
+    const loader = document.getElementById('parsiga-modal-loader');
+    const titleEl = document.getElementById('parsiga-modal-title');
+    titleEl.textContent = title;
+    iframe.style.opacity = '0';
+    if (loader) loader.style.display = 'block';
+    overlay.style.display = 'flex';
+    iframe.src = url;
+}
+
+function closeModal() {
+    const overlay = document.getElementById('parsiga-modal-overlay');
+    const iframe = document.getElementById('parsiga-modal-iframe');
+    if (overlay) overlay.style.display = 'none';
+    if (iframe) iframe.src = 'about:blank';
+}
+
+function injectTicketActions() {
+    const isTicketPage = window.location.href.includes(URL_TICKET_DETAILS);
+    const isTopFrame = window === window.top;
+    const existing = document.getElementById('parsiga-ticket-actions');
+
+    if (!isTicketPage || !isTopFrame) {
+        if (existing) existing.remove();
+        return;
+    }
+
+    const userBtn = document.querySelector('.user_button');
+    if (!userBtn) return;
+    const userId = userBtn.getAttribute('data');
+    if (!userId) return;
+
+    let base64Param = "";
+    try { base64Param = "&" + btoa(JSON.stringify({ user: userId })); } catch (e) { return; }
+
+    const ordersLink = `${BASE_URL}?${URL_ORDERS}${base64Param}`;
+    const depositsLink = `${BASE_URL}?${URL_DEPOSITS}${base64Param}`;
+    const withdrawsLink = `${BASE_URL}?${URL_WITHDRAWS}${base64Param}`;
+
+    initModal();
+
+    if (!existing) {
+        const actionContainer = document.createElement('div');
+        actionContainer.id = 'parsiga-ticket-actions';
+        const createBtn = (label, href, id, iconKey) => {
+            const btn = document.createElement('button');
+            btn.id = id;
+            btn.className = 'parsiga-btn';
+            btn.innerHTML = `${ICONS[iconKey]} <span>${label}</span>`;
+            btn.onclick = () => openModal(href, label);
+            return btn;
+        };
+        actionContainer.appendChild(createBtn('سفارشات', ordersLink, 'parsiga-btn-orders', 'orders'));
+        actionContainer.appendChild(createBtn('تراکنش‌ها', depositsLink, 'parsiga-btn-deposits', 'deposits'));
+        actionContainer.appendChild(createBtn('برداشت‌ها', withdrawsLink, 'parsiga-btn-withdraws', 'withdraws'));
+        document.body.appendChild(actionContainer);
+    } else {
+        document.getElementById('parsiga-btn-orders').onclick = () => openModal(ordersLink, 'سفارشات');
+        document.getElementById('parsiga-btn-deposits').onclick = () => openModal(depositsLink, 'تراکنش‌ها');
+        document.getElementById('parsiga-btn-withdraws').onclick = () => openModal(withdrawsLink, 'برداشت‌ها');
+    }
+    updatePosition();
+}
+
+function injectAdminProfileActions() {
+    if (!window.location.href.includes(URL_PROFILE)) return;
+    
+    const targetElement = document.getElementById('form-data-story');
+    if (!targetElement) return;
+
+    let userId = null;
+    try {
+        const urlParts = window.location.href.split('&');
+        for (let i = 1; i < urlParts.length; i++) {
+            try {
+                const decoded = JSON.parse(atob(urlParts[i]));
+                if (decoded) {
+                    const id = decoded.id || decoded.user;
+                    if (id) {
+                        userId = id.toString();
+                        break;
+                    }
+                }
+            } catch (e) {}
+        }
+    } catch (e) {}
+
+    let btn = document.getElementById('parsiga-admin-profile-btn');
+    if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'parsiga-admin-profile-btn';
+        btn.className = 'parsiga-btn-static';
+        btn.innerHTML = `${ICONS.admin} <span>شیفت ادمین</span>`;
+        targetElement.prepend(btn);
+    }
+
+    const adminTransLink = getAdminTransactionsURL(userId);
+    initModal();
+    btn.onclick = (e) => {
+        e.preventDefault();
+        openModal(adminTransLink, 'شیفت ادمین');
+    };
+}
+
+// --- Global Observer ---
+const observer = new MutationObserver(() => {
+    injectTicketActions();
+    injectAdminProfileActions();
+    handleCardNumbers();
+    handleOrderRows();
+    handleTransactionRows();
+});
+observer.observe(document.body, { childList: true, subtree: true });
+
+injectTicketActions();
+injectAdminProfileActions();
+handleCardNumbers();
+handleOrderRows();
+handleTransactionRows();
+window.addEventListener('resize', updatePosition);
